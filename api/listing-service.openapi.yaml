@@ -1,0 +1,83 @@
+openapi: 3.0.3
+info:
+  title: listing-service
+  version: 1.0.0
+paths:
+  /api/v1/listings/{id}:
+    get:
+      operationId: getListing
+      x-scenarios: [S2]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, maxLength: 32}
+      responses:
+        "200":
+          description: Карточка и ссылки на фото, без самих файлов
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Listing"}
+        "401": {description: Нет JWT}
+        "404": {description: Объекта нет}
+        "503": {description: Сервис недоступен}
+        "504": {description: Не дождались каталога или индекса}
+    put:
+      operationId: updateListing
+      x-scenarios: [S4]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, maxLength: 32}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [description]
+              properties:
+                description: {type: string, maxLength: 8000}
+                rules: {type: string, maxLength: 2000}
+                photo:
+                  type: string
+                  format: binary
+                  description: Необязательный файл. Повтор с тем же Idempotency-Key не кладет второй объект в хранилище
+      responses:
+        "200":
+          description: Описание сохранено
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Listing"}
+        "400": {description: Пустое описание или слишком большой файл}
+        "401": {description: Нет JWT}
+        "403": {description: Это не объект партнера}
+        "404": {description: Объекта нет}
+        "409": {description: Ключ уже использован с другим телом}
+        "503": {description: Сервис или хранилище недоступны}
+        "504": {description: Хранилище не ответило вовремя}
+components:
+  schemas:
+    Listing:
+      type: object
+      required: [id, description]
+      properties:
+        id: {type: string}
+        description: {type: string, maxLength: 8000}
+        rules: {type: string, maxLength: 2000}
+        amenities:
+          type: array
+          maxItems: 40
+          items: {type: string, maxLength: 40}
+        photoUrls:
+          type: array
+          maxItems: 12
+          items: {type: string, format: uri, maxLength: 300}
+        rating: {type: number}
+        priceMinor: {type: integer}
+        currency: {type: string, minLength: 3, maxLength: 3}

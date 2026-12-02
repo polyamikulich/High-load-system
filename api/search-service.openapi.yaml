@@ -1,0 +1,69 @@
+openapi: 3.0.3
+info:
+  title: search-service
+  version: 1.0.0
+paths:
+  /api/v1/search:
+    get:
+      operationId: searchListings
+      x-scenarios: [S1]
+      parameters:
+        - in: query
+          name: destination
+          required: true
+          schema: {type: string, maxLength: 120}
+        - in: query
+          name: checkIn
+          required: true
+          schema: {type: string, format: date}
+        - in: query
+          name: checkOut
+          required: true
+          schema: {type: string, format: date}
+        - in: query
+          name: guests
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 30}
+        - in: query
+          name: minPrice
+          schema: {type: integer, minimum: 0}
+        - in: query
+          name: maxPrice
+          schema: {type: integer, minimum: 0}
+        - in: query
+          name: sort
+          schema: {type: string, enum: [price, rating]}
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 20, default: 20}
+      responses:
+        "200":
+          description: Страница сниппетов, без файлов фотографий
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SearchPage"}
+        "400": {description: Кривые даты, пустое направление или limit вне диапазона}
+        "401": {description: Нет JWT или он протух}
+        "503": {description: search-service или индекс недоступен}
+        "504": {description: Индекс не ответил вовремя}
+components:
+  schemas:
+    SearchPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: {$ref: "#/components/schemas/Snippet"}
+    Snippet:
+      type: object
+      required: [id, title, priceMinor, currency]
+      properties:
+        id: {type: string, maxLength: 32}
+        title: {type: string, maxLength: 140}
+        priceMinor: {type: integer, minimum: 0}
+        currency: {type: string, minLength: 3, maxLength: 3}
+        rating: {type: number}
+        area: {type: string, maxLength: 80}
+        previewUrl: {type: string, format: uri, maxLength: 300}

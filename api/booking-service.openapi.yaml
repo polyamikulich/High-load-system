@@ -1,0 +1,105 @@
+openapi: 3.0.3
+info:
+  title: booking-service
+  version: 1.0.0
+paths:
+  /api/v1/bookings:
+    post:
+      operationId: createBooking
+      x-scenarios: [S3]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [listingId, checkIn, checkOut, guests, priceMinor]
+              properties:
+                listingId: {type: string, maxLength: 32}
+                checkIn: {type: string, format: date}
+                checkOut: {type: string, format: date}
+                guests: {type: integer, minimum: 1, maximum: 30}
+                priceMinor: {type: integer, minimum: 0}
+                currency: {type: string, minLength: 3, maxLength: 3}
+                paymentToken: {type: string, maxLength: 200, description: Токен провайдера, не номер карты}
+      responses:
+        "201":
+          description: Бронь подтверждена
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
+        "200":
+          description: Тот же ключ и то же тело, возвращаем уже созданную бронь
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
+        "400": {description: Кривые даты или пустой объект}
+        "401": {description: Нет JWT}
+        "409":
+          description: Ключ уже был с другим телом, либо цена изменилась и нужно подтверждение, либо мест нет
+        "422": {description: Банк отклонил платеж, резерв снят}
+        "503": {description: Домашний регион или база недоступны}
+        "504": {description: Не дождались инвентаря или провайдера. Если платеж неясен, в теле статус PENDING}
+  /api/v1/bookings/{id}:
+    get:
+      operationId: getBooking
+      x-scenarios: [S5]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, maxLength: 32}
+      responses:
+        "200":
+          description: Карточка брони
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
+        "401": {description: Нет JWT}
+        "403": {description: Чужая бронь}
+        "404": {description: Брони нет}
+        "503": {description: База недоступна}
+        "504": {description: База не ответила вовремя}
+  /api/v1/bookings/{id}/cancel:
+    post:
+      operationId: cancelBooking
+      x-scenarios: [S5]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, maxLength: 32}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Отмена зафиксирована. Зачисление на карту сюда не входит
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Booking"}
+        "401": {description: Нет JWT}
+        "403": {description: Эту бронь нельзя отменить}
+        "404": {description: Брони нет}
+        "409": {description: Ключ уже использован с другим телом}
+        "503": {description: База, инвентарь или провайдер недоступны}
+        "504": {description: Не дождались ответа. Повтор с тем же ключом безопасен}
+components:
+  schemas:
+    Booking:
+      type: object
+      required: [id, status]
+      properties:
+        id: {type: string}
+        listingId: {type: string}
+        status: {type: string, enum: [PENDING, CONFIRMED, FAILED, CANCELLED]}
+        checkIn: {type: string, format: date}
+        checkOut: {type: string, format: date}
+        priceMinor: {type: integer}
+        currency: {type: string}

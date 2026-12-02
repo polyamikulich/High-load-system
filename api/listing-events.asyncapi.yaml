@@ -1,0 +1,18 @@
+asyncapi: 2.6.0
+info:
+  title: listing-events
+  version: 1.0.0
+  description: Сценарии S4. search-indexer читает топик и пересобирает документ в OpenSearch.
+channels:
+  listing-events:
+    publish:
+      operationId: publishListingUpdated
+      message:
+        name: ListingUpdated
+        payload:
+          type: object
+          required: [eventId, listingId, occurredAt]
+          properties:
+            eventId: {type: string, format: uuid}
+            listingId: {type: string}
+            occurredAt: {type: string, format: date-time}

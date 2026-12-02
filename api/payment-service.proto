@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package payment.v1;
+
+// payment-service не принимает номер карты, только токен провайдера.
+service Payment {
+  // S3. Повтор с тем же idempotency_key возвращает тот же результат и не списывает деньги второй раз.
+  rpc Charge(ChargeRequest) returns (ChargeResponse);
+  // S5. Повтор с тем же idempotency_key не делает второй возврат.
+  rpc Refund(RefundRequest) returns (RefundResponse);
+}
+
+message ChargeRequest {
+  string idempotency_key = 1;
+  string booking_id = 2;
+  int64 amount_minor = 3;
+  string currency = 4;
+  string payment_token = 5;
+}
+
+message ChargeResponse {
+  string provider_payment_id = 1;
+  // CONFIRMED, FAILED или PENDING, если провайдер не дал однозначный ответ.
+  string status = 2;
+}
+
+message RefundRequest {
+  string idempotency_key = 1;
+  string booking_id = 2;
+  string provider_payment_id = 3;
+  int64 amount_minor = 4;
+  string currency = 5;
+}
+
+message RefundResponse {
+  string status = 1;
+}

@@ -1,0 +1,20 @@
+asyncapi: 2.6.0
+info:
+  title: inventory-events
+  version: 1.0.0
+  description: Сценарии S3, S4, S5. search-indexer по eventId и listingId перезаписывает документ, а не прибавляет остаток.
+channels:
+  inventory-events:
+    publish:
+      operationId: publishInventoryChanged
+      message:
+        name: InventoryChanged
+        payload:
+          type: object
+          required: [eventId, listingId, occurredAt]
+          properties:
+            eventId: {type: string, format: uuid}
+            listingId: {type: string}
+            occurredAt: {type: string, format: date-time}
+            priceMinor: {type: integer}
+            unitsLeft: {type: integer}

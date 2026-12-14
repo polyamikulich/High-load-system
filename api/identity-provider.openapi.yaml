@@ -1,0 +1,14 @@
+openapi: 3.0.3
+info:
+  title: identity-provider
+  version: 1.0.0
+  description: Шлюз ходит сюда за ключами проверки JWT, не на каждый поисковый запрос.
+paths:
+  /.well-known/jwks.json:
+    get:
+      operationId: getJwks
+      x-scenarios: []
+      responses:
+        "200": {description: Набор ключей}
+        "503": {description: Провайдер недоступен}
+        "504": {description: Провайдер не ответил}

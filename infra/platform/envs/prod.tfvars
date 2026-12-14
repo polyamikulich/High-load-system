@@ -1,0 +1,10 @@
+cluster_host             = "https://prod-eu.k8s.invalid"
+cluster_ca_certificate   = "cHJvZA=="
+cluster_token            = "change-me-prod"
+monitoring_values_file   = "monitoring-values-prod.yaml"
+istiod_replica_count     = 2
+gateway_replica_count    = 2
+istiod_cpu               = "200m"
+istiod_memory            = "256Mi"
+gateway_cpu              = "500m"
+gateway_memory           = "512Mi"

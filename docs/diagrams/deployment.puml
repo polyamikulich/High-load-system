@@ -1,0 +1,50 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+title Прод. Европа разобрана по зонам. Северная Америка и Азия собраны так же
+
+Person(guest, "Гость", "Ходит в ближайший живой регион")
+System_Ext(cdn, "CDN", "Внешний сервис, уже закэшированный файл живет без оригинала")
+System_Ext(na, "Северная Америка", "Свой кластер, зоны na-a и na-b, те же чарты")
+System_Ext(asia, "Азия", "Свой кластер, зоны asia-a и asia-b, те же чарты")
+
+Deployment_Node(eu, "Европа", "Кластер booking-prod-eu, Kubernetes 1.31") {
+  Deployment_Node(eua, "Зона eu-a", "4 узла standard-v3, мастер тоже здесь") {
+    Container(gwA, "Istio ingress gateway", "Envoy, 1 из 2 реплик", "Точка замера SLO. Service type LoadBalancer")
+    Container(appsA, "Приложения зоны eu-a", "Go", "search, listing 56-64 и canary, indexer, booking, inventory, payment, notification")
+    Container(prom, "Prometheus", "1 реплика, PVC 100Gi", "Зональный диск. SLO пользователя от него не зависит")
+  }
+  Deployment_Node(eub, "Зона eu-b", "4 узла standard-v3") {
+    Container(gwB, "Istio ingress gateway", "Envoy, вторая реплика", "Тот же Service")
+    Container(appsB, "Приложения зоны eu-b", "Go", "Вторая половина реплик, без canary и без Prometheus")
+  }
+  Deployment_Node(data, "Управляемые хранилища региона", "Не в подах кластера") {
+    ContainerDb(pgcat, "PostgreSQL каталога", "16, диск 100 ГБ", "Хосты в eu-a и eu-b")
+    ContainerDb(pginv, "PostgreSQL инвентаря", "16, диск 100 ГБ", "eu-a, eu-b и хост в зоне резерва")
+    ContainerDb(pgbook, "PostgreSQL броней и платежей", "16, диск 800 ГБ", "eu-a, eu-b и хост в зоне резерва")
+    ContainerDb(redis, "Redis", "7.2, диск 16 ГБ", "Кэш поиска и карточки, eu-a и eu-b")
+    ContainerDb(os, "OpenSearch", "2.15, 2 хоста по 50 ГБ", "Индекс, собирается заново")
+    ContainerDb(kafka, "Kafka", "3.6, 3 брокера по 100 ГБ", "События. Источник правды - Postgres")
+    ContainerDb(s3, "Бакет фото", "лимит 5 ТБ", "Оригинал для CDN")
+  }
+}
+
+Rel(guest, gwA, "Поиск, карточка, бронь", "HTTPS 443")
+Rel(guest, cdn, "Фото", "HTTPS")
+Rel(cdn, s3, "Промах кэша CDN", "HTTPS")
+Rel(gwA, appsA, "После шлюза", "HTTP внутри mesh")
+Rel(gwB, appsB, "После шлюза", "HTTP внутри mesh")
+Rel(appsA, redis, "Кэш", "TCP 6379")
+Rel(appsA, os, "Индекс", "HTTPS 9200")
+Rel(appsA, pgcat, "Каталог", "TCP 6432")
+Rel(appsA, pginv, "Календарь и резерв", "TCP 6432")
+Rel(appsA, pgbook, "Бронь и платеж", "TCP 6432")
+Rel(appsA, kafka, "События", "TCP 9092")
+Rel(appsA, s3, "Загрузка оригинала", "HTTPS")
+Rel(pginv, na, "Журнал инвентаря в резервный регион", "репликация")
+Rel(pgbook, na, "Журнал броней в резервный регион", "репликация")
+Rel(appsA, na, "Чтение симметрично, запись брони только в домашний регион", "отдельный кластер")
+Rel(na, asia, "Тот же состав", "отдельный кластер")
+
+SHOW_LEGEND()
+@enduml

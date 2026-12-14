@@ -1,0 +1,38 @@
+namespace: booking
+replicaCount: 56
+image:
+  repository: registry.example.com/booking/listing-service
+  tag: "1.0.0"
+service:
+  port: 8080
+resources:
+  requests:
+    cpu: "1"
+    memory: 1Gi
+  limits:
+    cpu: "2"
+    memory: 1536Mi
+probes:
+  path: /healthz
+hpa:
+  enabled: true
+  minReplicas: 56
+  maxReplicas: 64
+  targetCPUUtilization: 70
+pdb:
+  enabled: true
+  maxUnavailable: "8"
+topologySpread: true
+terminationGracePeriodSeconds: 45
+preStopSleepSeconds: 10
+maxSurge: 8
+secretName: booking-secrets
+env:
+  - name: REDIS_ADDR
+    value: cache.prod.internal:6379
+  - name: CATALOG_HOST
+    value: catalog-pg.prod.internal
+  - name: OPENSEARCH_URL
+    value: https://listings.prod.internal:9200
+  - name: S3_ENDPOINT
+    value: https://storage.yandexcloud.net

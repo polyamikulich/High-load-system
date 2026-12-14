@@ -1,0 +1,74 @@
+openapi: 3.0.3
+info:
+  title: payment-provider
+  version: 1.0.0
+  description: Кусок API провайдера, который вызывает payment-service. Номер карты сюда не передаем, только токен.
+paths:
+  /charges:
+    post:
+      operationId: providerCharge
+      x-scenarios: [S3]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amountMinor, currency, paymentToken]
+              properties:
+                amountMinor: {type: integer, minimum: 0}
+                currency: {type: string, minLength: 3, maxLength: 3}
+                paymentToken: {type: string, maxLength: 200}
+      responses:
+        "201": {description: Платеж проведен}
+        "200": {description: Тот же ключ, тот же результат}
+        "402": {description: Банк отклонил, повторять бесполезно}
+        "400": {description: Кривый запрос}
+        "503": {description: Провайдер недоступен}
+        "504": {description: Провайдер не ответил, итог может быть неясен}
+  /refunds:
+    post:
+      operationId: providerRefund
+      x-scenarios: [S5]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [providerPaymentId, amountMinor, currency]
+              properties:
+                providerPaymentId: {type: string}
+                amountMinor: {type: integer, minimum: 0}
+                currency: {type: string}
+      responses:
+        "201": {description: Возврат принят}
+        "200": {description: Тот же ключ, повторного возврата нет}
+        "400": {description: Кривый запрос}
+        "404": {description: Платежа нет}
+        "503": {description: Провайдер недоступен}
+        "504": {description: Провайдер не ответил}
+  /charges/{id}:
+    get:
+      operationId: providerGetCharge
+      x-scenarios: [S3]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string}
+      responses:
+        "200": {description: Текущий статус платежа для сверки}
+        "404": {description: Платежа нет}
+        "503": {description: Провайдер недоступен}
+        "504": {description: Провайдер не ответил}

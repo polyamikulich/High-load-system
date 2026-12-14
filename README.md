@@ -33,3 +33,7 @@
 - [Бюджет задержки](docs/4-budget.md#budget)
 - [SLO](docs/4-budget.md#slo)
 - [Метрики](docs/4-budget.md#metrics)
+
+[Платформа](docs/3-platform.md)
+
+- [Схема выкладки прода](docs/diagrams/deployment.puml)

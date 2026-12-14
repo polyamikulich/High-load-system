@@ -1,0 +1,10 @@
+cluster_host             = "https://dev-eu.k8s.invalid"
+cluster_ca_certificate   = "ZGV2"
+cluster_token            = "change-me-dev"
+monitoring_values_file   = "monitoring-values-dev.yaml"
+istiod_replica_count     = 1
+gateway_replica_count    = 1
+istiod_cpu               = "100m"
+istiod_memory            = "128Mi"
+gateway_cpu              = "200m"
+gateway_memory           = "256Mi"

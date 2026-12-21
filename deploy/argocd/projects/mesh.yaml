@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: mesh
+  namespace: argocd
+spec:
+  description: Gateway, Telemetry, VirtualService, DestinationRule, PeerAuthentication
+  sourceRepos:
+    - https://github.com/polyamikulich/High-load-system.git
+  destinations:
+    - namespace: booking
+      server: https://dev-eu.k8s.invalid
+    - namespace: booking
+      server: https://prod-eu.k8s.invalid
+    - namespace: istio-system
+      server: https://dev-eu.k8s.invalid
+    - namespace: istio-system
+      server: https://prod-eu.k8s.invalid
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: networking.istio.io
+      kind: Gateway
+    - group: networking.istio.io
+      kind: VirtualService
+    - group: networking.istio.io
+      kind: DestinationRule
+    - group: security.istio.io
+      kind: PeerAuthentication
+    - group: telemetry.istio.io
+      kind: Telemetry

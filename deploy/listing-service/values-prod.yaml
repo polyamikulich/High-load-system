@@ -5,6 +5,9 @@ image:
   tag: "1.0.0"
 service:
   port: 8080
+metrics:
+  port: 9091
+  path: /metrics
 resources:
   requests:
     cpu: "1"

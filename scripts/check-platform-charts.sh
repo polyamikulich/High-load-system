@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Те же параметры, что у helm_release в infra/platform. Чарты качаются из репозиториев.
+# Те же параметры, что у helm_release в infra/platform.
+# Если репозиторий чартов недоступен, берем тот же архив из кэша Helm.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -9,6 +10,34 @@ ISTIO_VER="1.25.5"
 PROM_REPO="https://prometheus-community.github.io/helm-charts"
 PROM_VER="65.1.1"
 K8S_VERSION="1.31.0"
+HELM_CACHE="${HELM_CACHE:-$HOME/.cache/helm/repository}"
+
+chart_ref() {
+  local name="$1"
+  local ver="$2"
+  local repo="$3"
+  local cached="$HELM_CACHE/${name}-${ver}.tgz"
+  if [ -f "$cached" ]; then
+    echo "$cached"
+  else
+    echo "$repo/$name"
+  fi
+}
+
+helm_template_chart() {
+  local release="$1"
+  local name="$2"
+  local ver="$3"
+  local repo="$4"
+  shift 4
+  local ref
+  ref="$(chart_ref "$name" "$ver" "$repo")"
+  if [ -f "$ref" ]; then
+    helm template "$release" "$ref" "$@"
+  else
+    helm template "$release" "$name" --repo "$repo" --version "$ver" "$@"
+  fi
+}
 
 render_istio() {
   local env="$1"
@@ -20,16 +49,12 @@ render_istio() {
   local gw_mem="$7"
 
   echo "== istio-base $env $ISTIO_VER"
-  helm template istio-base base \
-    --repo "$ISTIO_REPO" \
-    --version "$ISTIO_VER" \
+  helm_template_chart istio-base base "$ISTIO_VER" "$ISTIO_REPO" \
     --namespace istio-system \
     >/dev/null
 
   echo "== istiod $env replicas=$istiod_replicas cpu=$istiod_cpu memory=$istiod_mem proxy=100m/128Mi"
-  helm template istiod istiod \
-    --repo "$ISTIO_REPO" \
-    --version "$ISTIO_VER" \
+  helm_template_chart istiod istiod "$ISTIO_VER" "$ISTIO_REPO" \
     --namespace istio-system \
     --set "replicaCount=$istiod_replicas" \
     --set "resources.requests.cpu=$istiod_cpu" \
@@ -66,9 +91,7 @@ service:
       protocol: TCP
       targetPort: 443
 EOF
-  helm template istio-ingressgateway gateway \
-    --repo "$ISTIO_REPO" \
-    --version "$ISTIO_VER" \
+  helm_template_chart istio-ingressgateway gateway "$ISTIO_VER" "$ISTIO_REPO" \
     --namespace istio-system \
     -f "$gw_values" \
     >"$gw_out"
@@ -96,9 +119,7 @@ trap 'rm -f "$tmp"' EXIT
 
 for env in dev prod; do
   echo "== kube-prometheus-stack $env $PROM_VER --include-crds --kube-version $K8S_VERSION"
-  helm template kube-prometheus-stack kube-prometheus-stack \
-    --repo "$PROM_REPO" \
-    --version "$PROM_VER" \
+  helm_template_chart kube-prometheus-stack kube-prometheus-stack "$PROM_VER" "$PROM_REPO" \
     --namespace monitoring \
     --include-crds \
     --kube-version "$K8S_VERSION" \

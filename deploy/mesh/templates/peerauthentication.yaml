@@ -1,0 +1,25 @@
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: booking-strict
+  namespace: {{ .Values.appNamespace }}
+spec:
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    # Prometheus стоит вне mesh и не умеет клиентский сертификат Istio.
+    # Исключение только для порта метрик приложения, рабочий трафик остается STRICT.
+    9091:
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: gateway-strict
+  namespace: {{ .Values.gatewayNamespace }}
+spec:
+  selector:
+    matchLabels:
+      istio: ingressgateway
+  mtls:
+    mode: STRICT

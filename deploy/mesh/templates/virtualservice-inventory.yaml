@@ -1,0 +1,60 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: inventory-service
+  namespace: {{ .Values.appNamespace }}
+spec:
+  hosts:
+    - inventory-service.{{ .Values.appNamespace }}.svc.cluster.local
+  http:
+    # Связь 15a. n = 2, t = 40, p = 10. Общий таймаут 2 x 40 + 10 = 90. attempts = n - 1 = 1.
+    - name: quote-stay
+      match:
+        - uri:
+            exact: /inventory.v1.Inventory/QuoteStay
+          port: 9090
+      route:
+        - destination:
+            host: inventory-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 9090
+      timeout: 90ms
+      retries:
+        attempts: 1
+        perTryTimeout: 40ms
+        retryOn: unavailable,deadline-exceeded
+        backoff: 10ms
+    # Связь 15b. n = 2, t = 50, p = 10. Общий таймаут 110. Повтор безопасен с тем же ключом.
+    - name: reserve-stay
+      match:
+        - uri:
+            exact: /inventory.v1.Inventory/ReserveStay
+          port: 9090
+      route:
+        - destination:
+            host: inventory-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 9090
+      timeout: 110ms
+      retries:
+        attempts: 1
+        perTryTimeout: 50ms
+        retryOn: unavailable,deadline-exceeded
+        backoff: 10ms
+    # Связь 15c. Те же n, t и p, что у reserveStay.
+    - name: release-stay
+      match:
+        - uri:
+            exact: /inventory.v1.Inventory/ReleaseStay
+          port: 9090
+      route:
+        - destination:
+            host: inventory-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 9090
+      timeout: 110ms
+      retries:
+        attempts: 1
+        perTryTimeout: 50ms
+        retryOn: unavailable,deadline-exceeded
+        backoff: 10ms

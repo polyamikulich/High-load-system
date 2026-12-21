@@ -1,0 +1,108 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: booking-ingress
+  namespace: {{ .Values.appNamespace }}
+spec:
+  hosts:
+    - {{ .Values.gatewayHost | quote }}
+  gateways:
+    - {{ .Values.gatewayNamespace }}/booking-ingress
+  http:
+    # Шлюз в ДЗ#2 нигде не повторяет. n = 1, поэтому retries.attempts = 0.
+    - name: search-listings
+      match:
+        - uri:
+            prefix: /api/v1/search
+      route:
+        - destination:
+            host: search-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 8080
+      timeout: 1150ms
+      retries:
+        attempts: 0
+    - name: get-listing
+      match:
+        - method:
+            exact: GET
+          uri:
+            regex: "^/api/v1/listings/[^/]+$"
+      route:
+        - destination:
+            host: listing-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 8080
+      timeout: 960ms
+      retries:
+        attempts: 0
+    - name: update-calendar
+      match:
+        - method:
+            exact: PUT
+          uri:
+            regex: "^/api/v1/listings/[^/]+/calendar$"
+      route:
+        - destination:
+            host: inventory-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 8080
+      timeout: 960ms
+      retries:
+        attempts: 0
+    - name: update-listing
+      match:
+        - method:
+            exact: PUT
+          uri:
+            regex: "^/api/v1/listings/[^/]+$"
+      route:
+        - destination:
+            host: listing-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 8080
+      timeout: 4800ms
+      retries:
+        attempts: 0
+    - name: create-booking
+      match:
+        - method:
+            exact: POST
+          uri:
+            exact: /api/v1/bookings
+      route:
+        - destination:
+            host: booking-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 8080
+      timeout: 2900ms
+      retries:
+        attempts: 0
+    - name: cancel-booking
+      match:
+        - method:
+            exact: POST
+          uri:
+            regex: "^/api/v1/bookings/[^/]+/cancel$"
+      route:
+        - destination:
+            host: booking-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 8080
+      timeout: 2100ms
+      retries:
+        attempts: 0
+    - name: get-booking
+      match:
+        - method:
+            exact: GET
+          uri:
+            prefix: /api/v1/bookings/
+      route:
+        - destination:
+            host: booking-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 8080
+      timeout: 500ms
+      retries:
+        attempts: 0

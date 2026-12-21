@@ -1,0 +1,20 @@
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: gateway-scenario
+  namespace: {{ .Values.gatewayNamespace }}
+spec:
+  selector:
+    matchLabels:
+      istio: ingressgateway
+  metrics:
+    - providers:
+        - name: prometheus
+      overrides:
+        - match:
+            metric: ALL_METRICS
+            mode: CLIENT_AND_SERVER
+          tagOverrides:
+            scenario:
+              operation: UPSERT
+              value: 'request.url_path.startsWith("/api/v1/search") ? "s1" : ((request.method == "GET" && request.url_path.startsWith("/api/v1/listings/") && !request.url_path.endsWith("/calendar")) ? "s2" : ((request.method == "POST" && request.url_path == "/api/v1/bookings") ? "s3" : ((request.method == "PUT" && request.url_path.startsWith("/api/v1/listings/")) ? "s4" : (request.url_path.startsWith("/api/v1/bookings") ? "s5" : "other"))))'

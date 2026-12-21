@@ -1,0 +1,203 @@
+# Prod смотрит на ту же ветку hw4, но синхронизация ручная и без prune.
+# Так плохой коммит не уезжает в прод сам, и случайно снятый ресурс не удаляется без человека.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: search-service-prod
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/search-service
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: booking
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: listing-service-prod
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/listing-service
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: booking
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: inventory-service-prod
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/inventory-service
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: booking
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: booking-service-prod
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/booking-service
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: booking
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payment-service-prod
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/payment-service
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: booking
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: search-indexer-prod
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/search-indexer
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: booking
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: notification-service-prod
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/notification-service
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: booking
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mesh-prod
+  namespace: argocd
+spec:
+  project: mesh
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/mesh
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: booking
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-scrape-prod
+  namespace: argocd
+spec:
+  project: observability
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: monitoring/scrape
+    directory:
+      recurse: true
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: monitoring
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-rules-prod
+  namespace: argocd
+spec:
+  project: observability
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: monitoring/rules
+    directory:
+      recurse: true
+  destination:
+    server: https://prod-eu.k8s.invalid
+    namespace: monitoring

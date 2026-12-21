@@ -37,3 +37,5 @@
 [Платформа](docs/3-platform.md)
 
 - [Схема выкладки прода](docs/diagrams/deployment.puml)
+
+[Трафик, доставка и наблюдаемость](docs/4-operations.md)

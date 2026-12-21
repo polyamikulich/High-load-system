@@ -1,0 +1,30 @@
+# Метрики sidecar. Порт 15090 отдает только ряды Envoy, без склейки с приложением.
+# Поэтому двойного сбора тех же рядов с ServiceMonitor приложений нет.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: booking-proxies
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - booking
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - search-service
+          - listing-service
+          - inventory-service
+          - booking-service
+          - payment-service
+          - search-indexer
+          - notification-service
+  podMetricsEndpoints:
+    - port: http-envoy-prom
+      path: /stats/prometheus
+      interval: 15s
+      scheme: http

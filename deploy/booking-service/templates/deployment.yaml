@@ -42,6 +42,8 @@ spec:
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
           env:
             {{- range .Values.env }}
             - name: {{ .name }}

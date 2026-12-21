@@ -12,7 +12,10 @@ prometheus:
   enabled: true
   prometheusSpec:
     replicas: 1
-    retention: 15d
+    retention: 30d
+    serviceMonitorNamespaceSelector: {}
+    podMonitorNamespaceSelector: {}
+    ruleNamespaceSelector: {}
     resources:
       requests:
         cpu: 500m

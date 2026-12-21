@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: booking
+  namespace: argocd
+spec:
+  description: Приложения и mesh в namespace booking
+  sourceRepos:
+    - https://github.com/polyamikulich/High-load-system.git
+  destinations:
+    - namespace: booking
+      server: https://dev-eu.k8s.invalid
+    - namespace: booking
+      server: https://prod-eu.k8s.invalid
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: policy
+      kind: PodDisruptionBudget

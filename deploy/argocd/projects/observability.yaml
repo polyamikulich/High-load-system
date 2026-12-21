@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: observability
+  namespace: argocd
+spec:
+  description: ServiceMonitor, PodMonitor и PrometheusRule
+  sourceRepos:
+    - https://github.com/polyamikulich/High-load-system.git
+  destinations:
+    - namespace: monitoring
+      server: https://dev-eu.k8s.invalid
+    - namespace: monitoring
+      server: https://prod-eu.k8s.invalid
+    - namespace: booking
+      server: https://dev-eu.k8s.invalid
+    - namespace: booking
+      server: https://prod-eu.k8s.invalid
+    - namespace: istio-system
+      server: https://dev-eu.k8s.invalid
+    - namespace: istio-system
+      server: https://prod-eu.k8s.invalid
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: monitoring.coreos.com
+      kind: ServiceMonitor
+    - group: monitoring.coreos.com
+      kind: PodMonitor
+    - group: monitoring.coreos.com
+      kind: PrometheusRule

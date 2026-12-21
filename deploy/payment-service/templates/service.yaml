@@ -13,3 +13,9 @@ spec:
     - name: http
       port: {{ .Values.service.port }}
       targetPort: http
+    - name: grpc
+      port: {{ .Values.service.grpcPort }}
+      targetPort: grpc
+    - name: metrics
+      port: {{ .Values.metrics.port }}
+      targetPort: metrics

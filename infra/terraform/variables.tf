@@ -109,7 +109,8 @@ variable "kafka_disk_gb" {
 }
 
 variable "kafka_brokers" {
-  type = number
+  type        = number
+  description = "Брокеры Kafka в одной зоне. Всего брокеров: это число умножить на число зон региона"
 }
 
 variable "photo_bucket_max_bytes" {

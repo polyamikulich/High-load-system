@@ -16,8 +16,25 @@ resource "helm_release" "istiod" {
 
   values = [
     yamlencode({
-      replicaCount = var.istiod_replica_count
-      resources = {
+      # В чарте istiod 1.25.5 HPA включен по умолчанию, max 5, min 1.
+      # Тогда replicaCount не пишется в Deployment. Выключаю, иначе в REQUESTS надо
+      # считать 5 подов: со шлюзом это 2304 МиБ в prod и 896 МиБ в dev.
+      autoscaleEnabled = false
+      replicaCount     = var.istiod_replica_count
+      topologySpreadConstraints = [
+        {
+          maxSkew           = 1
+          topologyKey       = "topology.kubernetes.io/zone"
+          whenUnsatisfiable = "DoNotSchedule"
+          labelSelector = {
+            matchLabels = {
+              app   = "istiod"
+              istio = "pilot"
+            }
+          }
+        }
+      ]
+      resources        = {
         requests = {
           cpu    = var.istiod_cpu
           memory = var.istiod_memory
@@ -53,6 +70,19 @@ resource "helm_release" "istio_gateway" {
       autoscaling = {
         enabled = false
       }
+      topologySpreadConstraints = [
+        {
+          maxSkew           = 1
+          topologyKey       = "topology.kubernetes.io/zone"
+          whenUnsatisfiable = "DoNotSchedule"
+          labelSelector = {
+            matchLabels = {
+              app   = "istio-ingressgateway"
+              istio = "ingressgateway"
+            }
+          }
+        }
+      ]
       resources = {
         requests = {
           cpu    = var.gateway_cpu
@@ -62,9 +92,9 @@ resource "helm_release" "istio_gateway" {
       service = {
         type = "LoadBalancer"
         ports = [
-          { name = "status-port", port = 15021, protocol = "TCP", targetPort = 15021 },
-          { name = "http", port = 80, protocol = "TCP", targetPort = 80 },
-          { name = "https", port = 443, protocol = "TCP", targetPort = 443 }
+          { name = "status-port", port = 15021, protocol = "TCP", targetPort = 15021, nodePort = 30021 },
+          { name = "http", port = 80, protocol = "TCP", targetPort = 80, nodePort = 30080 },
+          { name = "https", port = 443, protocol = "TCP", targetPort = 443, nodePort = 30443 }
         ]
       }
     })

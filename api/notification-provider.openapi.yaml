@@ -1,0 +1,25 @@
+openapi: 3.0.3
+info:
+  title: notification-provider
+  version: 1.0.0
+paths:
+  /messages:
+    post:
+      operationId: sendMessage
+      x-scenarios: [S3, S5]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, template]
+              properties:
+                to: {type: string, maxLength: 200}
+                template: {type: string, enum: [booking_confirmed, booking_cancelled]}
+                bookingId: {type: string}
+      responses:
+        "202": {description: Провайдер принял сообщение}
+        "400": {description: Кривый адрес или шаблон}
+        "503": {description: Провайдер недоступен}
+        "504": {description: Провайдер не ответил. Повтор может прислать письмо второй раз}

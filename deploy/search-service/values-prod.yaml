@@ -1,0 +1,37 @@
+namespace: booking
+replicaCount: 14
+image:
+  repository: registry.example.com/booking/search-service
+  tag: "1.0.0"
+service:
+  port: 8080
+metrics:
+  port: 9091
+  path: /metrics
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 768Mi
+probes:
+  path: /healthz
+hpa:
+  enabled: true
+  minReplicas: 14
+  maxReplicas: 20
+  targetCPUUtilization: 70
+pdb:
+  enabled: true
+  maxUnavailable: "3"
+topologySpread: true
+terminationGracePeriodSeconds: 45
+preStopSleepSeconds: 10
+maxSurge: 1
+secretName: booking-secrets
+env:
+  - name: REDIS_ADDR
+    value: cache.prod.internal:6379
+  - name: OPENSEARCH_URL
+    value: https://listings.prod.internal:9200

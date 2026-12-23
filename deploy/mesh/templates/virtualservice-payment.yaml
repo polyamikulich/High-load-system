@@ -1,0 +1,37 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: payment-service
+  namespace: {{ .Values.appNamespace }}
+spec:
+  hosts:
+    - payment-service.{{ .Values.appNamespace }}.svc.cluster.local
+  http:
+    # Связь 16a. n = 1, повтор к провайдеру живет внутри payment-service, не на этом хопе.
+    - name: charge
+      match:
+        - uri:
+            exact: /payment.v1.Payment/Charge
+          port: 9090
+      route:
+        - destination:
+            host: payment-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 9090
+      timeout: 1700ms
+      retries:
+        attempts: 0
+    # Связь 16b. n = 1, повтор возврата тоже внутри payment-service.
+    - name: refund
+      match:
+        - uri:
+            exact: /payment.v1.Payment/Refund
+          port: 9090
+      route:
+        - destination:
+            host: payment-service.{{ .Values.appNamespace }}.svc.cluster.local
+            port:
+              number: 9090
+      timeout: 1500ms
+      retries:
+        attempts: 0

@@ -1,0 +1,29 @@
+# Метрики приложений. Порт metrics, путь /metrics. Прокси сюда не входит.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: booking-apps
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - booking
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - search-service
+          - listing-service
+          - inventory-service
+          - booking-service
+          - payment-service
+          - search-indexer
+          - notification-service
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+      scheme: http

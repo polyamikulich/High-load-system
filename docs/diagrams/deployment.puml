@@ -1,0 +1,76 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+title Прод. Европа разобрана по зонам. Северная Америка и Азия собраны так же
+
+Person(guest, "Гость", "Ходит в ближайший живой регион")
+System_Ext(cdn, "CDN", "Внешний сервис, уже закэшированный файл живет без оригинала")
+System_Ext(na, "Северная Америка", "Свой кластер, зоны na-a и na-b, те же чарты")
+System_Ext(asia, "Азия", "Свой кластер, зоны asia-a и asia-b, те же чарты")
+
+Deployment_Node(eu, "Европа", "Кластер booking-prod-eu, Kubernetes 1.31") {
+  Container(nlb, "Сетевой балансировщик", "Yandex Network Load Balancer", "Снаружи 80 и 443. На узлы NodePort 30080, 30443 и 30021")
+
+  Deployment_Node(eua, "Зона eu-a", "4 узла standard-v3, мастер тоже здесь") {
+    Container(gwA, "Istio ingress gateway", "Envoy, 1 из 2 реплик", "Точка замера SLO")
+    Container(istiodA, "istiod", "1 из 2 реплик", "HPA выключен")
+    Container(searchA, "search-service", "7-10 реплик", "min 14, max 20 на регион")
+    Container(listingA, "listing-service", "28-32 реплики и canary 1", "min 56, max 64 на регион")
+    Container(indexerA, "search-indexer", "2-4 реплики", "min 4, max 8 на регион")
+    Container(bookingA, "booking-service", "1 реплика", "На регион 2")
+    Container(inventoryA, "inventory-service", "1 реплика", "На регион 2")
+    Container(paymentA, "payment-service", "1 реплика", "На регион 2")
+    Container(notifyA, "notification-service", "1 реплика", "На регион 2")
+    Container(prom, "Prometheus", "1 реплика, PVC 100Gi", "Зональный диск. SLO пользователя от него не зависит")
+  }
+  Deployment_Node(eub, "Зона eu-b", "4 узла standard-v3") {
+    Container(gwB, "Istio ingress gateway", "Envoy, вторая реплика", "Тот же Service")
+    Container(istiodB, "istiod", "вторая реплика", "HPA выключен")
+    Container(searchB, "search-service", "7-10 реплик", "Вторая половина")
+    Container(listingB, "listing-service", "28-32 реплики", "Без canary")
+    Container(indexerB, "search-indexer", "2-4 реплики", "Вторая половина")
+    Container(bookingB, "booking-service", "1 реплика", "Вторая реплика")
+    Container(inventoryB, "inventory-service", "1 реплика", "Вторая реплика")
+    Container(paymentB, "payment-service", "1 реплика", "Вторая реплика")
+    Container(notifyB, "notification-service", "1 реплика", "Вторая реплика")
+  }
+  Deployment_Node(data, "Управляемые хранилища региона", "Не в подах кластера") {
+    ContainerDb(pgcat, "PostgreSQL каталога", "16, диск 100 ГБ", "Хосты home-a и home-b")
+    ContainerDb(pginv, "PostgreSQL инвентаря", "16, диск 100 ГБ", "home-a, home-b и standby в зоне резерва")
+    ContainerDb(pgbook, "PostgreSQL броней и платежей", "16, диск 800 ГБ", "home-a, home-b и standby в зоне резерва")
+    ContainerDb(redis, "Redis", "7.2, диск 16 ГБ", "Кэш поиска и карточки, eu-a и eu-b")
+    ContainerDb(os, "OpenSearch", "2.15, 2 хоста по 50 ГБ", "Индекс, собирается заново")
+    ContainerDb(kafka, "Kafka", "3.6, 6 брокеров по 100 ГБ", "По 3 брокера в eu-a и eu-b. Источник правды - Postgres")
+    ContainerDb(s3, "Бакет фото", "лимит 5 ТБ", "Оригинал для CDN")
+  }
+}
+
+Rel(guest, nlb, "Поиск, карточка, бронь", "HTTPS 443")
+Rel(nlb, gwA, "NodePort шлюза", "30443")
+Rel(nlb, gwB, "NodePort шлюза", "30443")
+Rel(guest, cdn, "Фото", "HTTPS")
+Rel(cdn, s3, "Промах кэша CDN", "HTTPS")
+Rel(gwA, searchA, "Поиск", "HTTP внутри mesh")
+Rel(gwA, listingA, "Карточка", "HTTP внутри mesh")
+Rel(gwA, bookingA, "Бронь", "HTTP внутри mesh")
+Rel(gwB, searchB, "Поиск", "HTTP внутри mesh")
+Rel(gwB, listingB, "Карточка", "HTTP внутри mesh")
+Rel(gwB, bookingB, "Бронь", "HTTP внутри mesh")
+Rel(bookingA, inventoryA, "Резерв", "gRPC")
+Rel(bookingA, paymentA, "Платеж", "gRPC")
+Rel(searchA, redis, "Кэш", "TCP 6379")
+Rel(searchA, os, "Индекс", "HTTPS 9200")
+Rel(listingA, pgcat, "Каталог", "TCP 6432")
+Rel(inventoryA, pginv, "Календарь и резерв", "TCP 6432")
+Rel(bookingA, pgbook, "Бронь", "TCP 6432")
+Rel(paymentA, pgbook, "Платеж", "TCP 6432")
+Rel(indexerA, kafka, "События", "TCP 9092")
+Rel(notifyA, kafka, "Письма", "TCP 9092")
+Rel(listingA, s3, "Загрузка оригинала", "HTTPS")
+Rel(pginv, na, "Журнал инвентаря в резервный регион", "репликация")
+Rel(pgbook, na, "Журнал броней в резервный регион", "репликация")
+Rel(nlb, na, "Чтение симметрично, запись брони только в домашний регион", "отдельный кластер")
+Rel(na, asia, "Тот же состав", "отдельный кластер")
+
+SHOW_LEGEND()
+@enduml

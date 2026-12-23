@@ -1,0 +1,3 @@
+appNamespace: booking
+gatewayNamespace: istio-system
+gatewayHost: booking.example.com

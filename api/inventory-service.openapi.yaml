@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: inventory-service
+  version: 1.0.0
+paths:
+  /api/v1/listings/{id}/calendar:
+    put:
+      operationId: updateCalendar
+      x-scenarios: [S4]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, maxLength: 32}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [days]
+              properties:
+                days:
+                  type: array
+                  maxItems: 31
+                  items:
+                    type: object
+                    required: [date, priceMinor, units]
+                    properties:
+                      date: {type: string, format: date}
+                      priceMinor: {type: integer, minimum: 0}
+                      currency: {type: string, minLength: 3, maxLength: 3}
+                      units: {type: integer, minimum: 0, maximum: 500}
+                      closed: {type: boolean}
+      responses:
+        "200":
+          description: В ответе то, что лежит в базе после записи. Партнер видит свою правку сразу
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  listingId: {type: string}
+                  updatedDays: {type: integer}
+        "400": {description: Пустой список дат или отрицательная цена}
+        "401": {description: Нет JWT}
+        "403": {description: Это не объект партнера}
+        "404": {description: Объекта нет}
+        "409": {description: Остаток стал бы меньше уже стоящих резервов}
+        "503": {description: База инвентаря недоступна}
+        "504": {description: База не ответила вовремя}

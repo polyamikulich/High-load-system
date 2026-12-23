@@ -1,0 +1,220 @@
+# Dev сам подтягивает ветку hw4. Автосинхронизация с prune: стенд можно пересобрать из Git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: search-service-dev
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/search-service
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: booking
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: listing-service-dev
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/listing-service
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: booking
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: inventory-service-dev
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/inventory-service
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: booking
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: booking-service-dev
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/booking-service
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: booking
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payment-service-dev
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/payment-service
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: booking
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: search-indexer-dev
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/search-indexer
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: booking
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: notification-service-dev
+  namespace: argocd
+spec:
+  project: booking
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/notification-service
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: booking
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mesh-dev
+  namespace: argocd
+spec:
+  project: mesh
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: deploy/mesh
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: booking
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-scrape-dev
+  namespace: argocd
+spec:
+  project: observability
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: monitoring/scrape
+    directory:
+      recurse: true
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-rules-dev
+  namespace: argocd
+spec:
+  project: observability
+  source:
+    repoURL: https://github.com/polyamikulich/High-load-system.git
+    targetRevision: hw4
+    path: monitoring/rules
+    directory:
+      recurse: true
+  destination:
+    server: https://dev-eu.k8s.invalid
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

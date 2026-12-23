@@ -9,6 +9,22 @@ resource "yandex_mdb_postgresql_cluster" "db" {
   config {
     version = 16
 
+    # Суточная копия Яндекса включена всегда. Держим ее 35 суток, как в требованиях.
+    # Допустимый диапазон провайдера 7-60, значение по умолчанию 7.
+    backup_retain_period_days = 35
+
+    # 02:00 UTC. Европейский вечер, самый тяжелый час из раздела 5 требований, к этому времени уже прошел.
+    backup_window_start {
+      hours   = 2
+      minutes = 0
+    }
+
+    # WAL пишется на диск мастера и на диск кворумной реплики до ответа клиенту.
+    # PITR у Managed PostgreSQL включен по умолчанию: копия плюс архив WAL.
+    postgresql_config = {
+      synchronous_commit = "SYNCHRONOUS_COMMIT_ON"
+    }
+
     resources {
       resource_preset_id = each.value.preset
       disk_type_id       = "network-ssd"
@@ -16,24 +32,37 @@ resource "yandex_mdb_postgresql_cluster" "db" {
     }
   }
 
+  # Имя нужно всем хостам сразу: без него провайдер не принимает priority.
+  # При трех хостах кворум - одна случайная реплика из двух. Третий хост сам
+  # коммит не держит. Приоритет только выбирает мастера: домашний хост 100,
+  # вторая домашняя зона 50, резервный регион 0.
   host {
-    zone      = var.regions[each.value.region].zones[0].name
-    subnet_id = yandex_vpc_subnet.nodes["${each.value.region}-${var.regions[each.value.region].zones[0].name}"].id
+    zone            = var.regions[each.value.region].zones[0].name
+    subnet_id       = yandex_vpc_subnet.nodes["${each.value.region}-${var.regions[each.value.region].zones[0].name}"].id
+    name            = "home-a"
+    priority        = 100
+    backup_priority = 10
   }
 
   dynamic "host" {
     for_each = length(var.regions[each.value.region].zones) > 1 ? [1] : []
     content {
-      zone      = var.regions[each.value.region].zones[1].name
-      subnet_id = yandex_vpc_subnet.nodes["${each.value.region}-${var.regions[each.value.region].zones[1].name}"].id
+      zone            = var.regions[each.value.region].zones[1].name
+      subnet_id       = yandex_vpc_subnet.nodes["${each.value.region}-${var.regions[each.value.region].zones[1].name}"].id
+      name            = "home-b"
+      priority        = 50
+      backup_priority = 100
     }
   }
 
   dynamic "host" {
     for_each = each.value.critical && var.regions[each.value.region].standby_region != "" ? [1] : []
     content {
-      zone      = var.regions[var.regions[each.value.region].standby_region].zones[0].name
-      subnet_id = yandex_vpc_subnet.nodes["${var.regions[each.value.region].standby_region}-${var.regions[var.regions[each.value.region].standby_region].zones[0].name}"].id
+      zone            = var.regions[var.regions[each.value.region].standby_region].zones[0].name
+      subnet_id       = yandex_vpc_subnet.nodes["${var.regions[each.value.region].standby_region}-${var.regions[var.regions[each.value.region].standby_region].zones[0].name}"].id
+      name            = "standby"
+      priority        = 0
+      backup_priority = 20
     }
   }
 }
@@ -112,7 +141,9 @@ resource "yandex_mdb_kafka_cluster" "events" {
   folder_id   = var.folder_id
 
   config {
-    version          = "3.6"
+    version = "3.6"
+    # brokers_count у Яндекса - число брокеров в одной зоне, не сумма по кластеру.
+    # В prod зон две и kafka_brokers = 3, итого 6 брокеров. В STORAGE то же число.
     brokers_count    = var.kafka_brokers
     zones            = [for z in each.value.zones : z.name]
     assign_public_ip = false

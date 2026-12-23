@@ -54,14 +54,42 @@ render_istio() {
     >/dev/null
 
   echo "== istiod $env replicas=$istiod_replicas cpu=$istiod_cpu memory=$istiod_mem proxy=100m/128Mi"
+  local istiod_values istiod_out
+  istiod_values="$(mktemp)"
+  istiod_out="$(mktemp)"
+  cat >"$istiod_values" <<EOF
+autoscaleEnabled: false
+replicaCount: ${istiod_replicas}
+resources:
+  requests:
+    cpu: ${istiod_cpu}
+    memory: ${istiod_mem}
+global:
+  proxy:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app: istiod
+        istio: pilot
+EOF
   helm_template_chart istiod istiod "$ISTIO_VER" "$ISTIO_REPO" \
     --namespace istio-system \
-    --set "replicaCount=$istiod_replicas" \
-    --set "resources.requests.cpu=$istiod_cpu" \
-    --set "resources.requests.memory=$istiod_mem" \
-    --set "global.proxy.resources.requests.cpu=100m" \
-    --set "global.proxy.resources.requests.memory=128Mi" \
-    >/dev/null
+    -f "$istiod_values" \
+    >"$istiod_out"
+  grep -q "replicas: ${istiod_replicas}" "$istiod_out"
+  grep -q "topology.kubernetes.io/zone" "$istiod_out"
+  if grep -q "kind: HorizontalPodAutoscaler" "$istiod_out"; then
+    echo "у istiod остался HPA"
+    exit 1
+  fi
+  rm -f "$istiod_values" "$istiod_out"
 
   echo "== istio-ingressgateway $env replicas=$gw_replicas cpu=$gw_cpu memory=$gw_mem type=LoadBalancer"
   local gw_values gw_out
@@ -75,6 +103,14 @@ resources:
   requests:
     cpu: ${gw_cpu}
     memory: ${gw_mem}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app: istio-ingressgateway
+        istio: ingressgateway
 service:
   type: LoadBalancer
   ports:
@@ -82,14 +118,17 @@ service:
       port: 15021
       protocol: TCP
       targetPort: 15021
+      nodePort: 30021
     - name: http
       port: 80
       protocol: TCP
       targetPort: 80
+      nodePort: 30080
     - name: https
       port: 443
       protocol: TCP
       targetPort: 443
+      nodePort: 30443
 EOF
   helm_template_chart istio-ingressgateway gateway "$ISTIO_VER" "$ISTIO_REPO" \
     --namespace istio-system \
@@ -97,6 +136,7 @@ EOF
     >"$gw_out"
   grep -q "type: LoadBalancer" "$gw_out"
   grep -q "replicas: ${gw_replicas}" "$gw_out"
+  grep -q "topology.kubernetes.io/zone" "$gw_out"
   rm -f "$gw_values" "$gw_out"
 }
 

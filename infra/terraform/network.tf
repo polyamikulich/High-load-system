@@ -20,18 +20,35 @@ resource "yandex_vpc_security_group" "nodes" {
   folder_id  = var.folder_id
   network_id = yandex_vpc_network.this.id
 
+  # Балансировщик принимает 80 и 443 снаружи и пересылает на NodePort узлов.
+  # Номера NodePort закреплены в Service istio-ingressgateway: 30080, 30443, 30021.
   ingress {
-    description    = "HTTPS на входной шлюз"
+    description    = "NodePort HTTP шлюза, Service port 80"
     protocol       = "TCP"
-    port           = 443
+    port           = 30080
     v4_cidr_blocks = ["0.0.0.0/0"]
   }
 
   ingress {
-    description    = "HTTP, редирект на HTTPS делает шлюз"
+    description    = "NodePort HTTPS шлюза, Service port 443"
     protocol       = "TCP"
-    port           = 80
+    port           = 30443
     v4_cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description    = "NodePort status-port шлюза, Service port 15021"
+    protocol       = "TCP"
+    port           = 30021
+    v4_cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description       = "Проверки состояния сетевого балансировщика на NodePort шлюза"
+    protocol          = "TCP"
+    from_port         = 30021
+    to_port           = 30443
+    predefined_target = "loadbalancer_healthchecks"
   }
 
   ingress {

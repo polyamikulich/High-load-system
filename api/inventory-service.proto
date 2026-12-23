@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package inventory.v1;
+
+// Внутренний API inventory-service. Снаружи, от партнера, ходит HTTP updateCalendar.
+service Inventory {
+  // S3. Чтение цены и остатка перед резервом. Повтор ничего не меняет.
+  rpc QuoteStay(QuoteStayRequest) returns (QuoteStayResponse);
+  // S3. Резерв на весь диапазон дат одной транзакцией.
+  // Повтор с тем же idempotency_key возвращает тот же hold и не уменьшает остаток второй раз.
+  rpc ReserveStay(ReserveStayRequest) returns (ReserveStayResponse);
+  // S3, S5. Снятие резерва. Повтор по booking_id ничего не меняет, если резерв уже снят.
+  rpc ReleaseStay(ReleaseStayRequest) returns (ReleaseStayResponse);
+}
+
+message QuoteStayRequest {
+  string listing_id = 1;
+  string check_in = 2;
+  string check_out = 3;
+  int32 guests = 4;
+}
+
+message QuoteStayResponse {
+  int64 price_minor = 1;
+  string currency = 2;
+  int32 units_left = 3;
+}
+
+message ReserveStayRequest {
+  string idempotency_key = 1;
+  string listing_id = 2;
+  string check_in = 3;
+  string check_out = 4;
+  int64 expected_price_minor = 5;
+}
+
+message ReserveStayResponse {
+  string hold_id = 1;
+  int64 price_minor = 2;
+}
+
+message ReleaseStayRequest {
+  string booking_id = 1;
+  string hold_id = 2;
+}
+
+message ReleaseStayResponse {
+  bool released = 1;
+}

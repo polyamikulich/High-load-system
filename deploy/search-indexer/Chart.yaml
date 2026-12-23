@@ -1,0 +1,6 @@
+apiVersion: v2
+name: search-indexer
+description: Сборка поискового документа по событиям Kafka
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

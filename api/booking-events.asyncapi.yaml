@@ -1,0 +1,27 @@
+asyncapi: 2.6.0
+info:
+  title: booking-events
+  version: 1.0.0
+  description: Сценарии S3 и S5. notification-service шлет письмо. Повторная доставка того же eventId может дать второе письмо, на бронь и платеж это не влияет.
+channels:
+  booking-events:
+    publish:
+      operationId: publishBookingEvent
+      message:
+        oneOf:
+          - name: BookingConfirmed
+            payload:
+              type: object
+              required: [eventId, bookingId, occurredAt]
+              properties:
+                eventId: {type: string, format: uuid}
+                bookingId: {type: string}
+                occurredAt: {type: string, format: date-time}
+          - name: BookingCancelled
+            payload:
+              type: object
+              required: [eventId, bookingId, occurredAt]
+              properties:
+                eventId: {type: string, format: uuid}
+                bookingId: {type: string}
+                occurredAt: {type: string, format: date-time}

@@ -1,0 +1,34 @@
+# Тест не кладется в monitoring/rules: Argo CD применил бы его как манифест.
+# rule_files подставляет scripts/check-rules.sh после извлечения groups из PrometheusRule.
+# В ряду только 503, ряда с кодом 0 нет. Это полный отказ карточки.
+evaluation_interval: 1m
+group_eval_order:
+  - s2-card-sli
+  - s2-card-alerts
+tests:
+  - name: s2 only 503
+    interval: 1m
+    input_series:
+      - series: 'istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code="503"}'
+        values: '0+20x15'
+    promql_expr_test:
+      - expr: scenario:s2_card:availability_bad_ratio_1h
+        eval_time: 10m
+        exp_samples:
+          - labels: scenario:s2_card:availability_bad_ratio_1h
+            value: 1
+      - expr: scenario:s2_card:availability_bad_ratio_5m
+        eval_time: 10m
+        exp_samples:
+          - labels: scenario:s2_card:availability_bad_ratio_5m
+            value: 1
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: S2CardAvailabilityBurn
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              scenario: s2
+            exp_annotations:
+              summary: "Карточка объекта: доступность жжет бюджет быстрее чем в 14.4 раза"
+              description: "Сценарий S2, показатель доступности. Доля 5xx и обрывов на входном шлюзе выше 1.44% и в окне 1h, и в окне 5m. Цель SLO 99.9% за 28 суток."

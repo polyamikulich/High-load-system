@@ -9,6 +9,8 @@ spec:
     loadBalancer:
       simple: LEAST_REQUEST
     connectionPool:
+      tcp:
+        maxConnections: 1024
       http:
         http1MaxPendingRequests: 1024
     outlierDetection:

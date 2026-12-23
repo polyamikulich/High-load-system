@@ -6,12 +6,26 @@ metadata:
 spec:
   mtls:
     mode: STRICT
+---
+{{- range $app := list "search-service" "listing-service" "inventory-service" "booking-service" "payment-service" "search-indexer" "notification-service" }}
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: {{ $app }}-metrics
+  namespace: {{ $.Values.appNamespace }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ $app }}
+  mtls:
+    mode: STRICT
   portLevelMtls:
-    # Prometheus стоит вне mesh и не умеет клиентский сертификат Istio.
-    # Исключение только для порта метрик приложения, рабочий трафик остается STRICT.
+    # portLevelMtls в Istio 1.25.5 можно задать только вместе с selector.
+    # Prometheus вне mesh, поэтому 9091 PERMISSIVE. Порты 8080 и 9090 остаются STRICT.
     9091:
       mode: PERMISSIVE
 ---
+{{- end }}
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:

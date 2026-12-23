@@ -12,14 +12,6 @@ spec:
       server: https://dev-eu.k8s.invalid
     - namespace: monitoring
       server: https://prod-eu.k8s.invalid
-    - namespace: booking
-      server: https://dev-eu.k8s.invalid
-    - namespace: booking
-      server: https://prod-eu.k8s.invalid
-    - namespace: istio-system
-      server: https://dev-eu.k8s.invalid
-    - namespace: istio-system
-      server: https://prod-eu.k8s.invalid
   clusterResourceWhitelist: []
   namespaceResourceWhitelist:
     - group: monitoring.coreos.com

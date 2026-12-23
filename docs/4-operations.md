@@ -32,11 +32,13 @@
 
 Gateway `booking-ingress` в `istio-system` выбирает входной шлюз ДЗ#3 по метке `istio: ingressgateway`. VirtualService `booking-ingress` принимает трафик с этого Gateway и раскладывает пути из OpenAPI по сервисам.
 
-Строгий mTLS: PeerAuthentication `booking-strict` в namespace `booking` и `gateway-strict` на подах шлюза. Исключение одно: порт 9091 метрик приложения в режиме PERMISSIVE. Prometheus стоит вне mesh и клиентский сертификат Istio не предъявляет. Порт 15090 у Envoy и так открыт для сбора метрик прокси, это не пррт приложения.
+Строгий mTLS: PeerAuthentication `booking-strict` в namespace `booking` без selector, только `mtls.mode: STRICT`. В Istio 1.25.5 поле `portLevelMtls` можно писать лишь в политике с selector, иначе API отклоняет объект и STRICT в booking не появляется. Поэтому исключение для порта 9091 вынесено в семь политик `*-metrics`, по одной на каждый сервис, с `selector.matchLabels.app`. На этих подах 9091 в режиме PERMISSIVE, рабочие порты остаются STRICT. У шлюза политика `gateway-strict` с selector `istio: ingressgateway`. Prometheus стоит вне mesh и клиентский сертификат Istio не предъявляет. Порт 15090 у Envoy и так открыт для сбора метрик прокси, это не порт приложения.
 
 Повторы на mesh делает только Istio. В клиенте сервиса на этих хопах повторов нет, иначе две попытки сверху и две в прокси дали бы четыре вызова, а наа связях вне mesh повторы остаются там, где их записали в ДЗ#2: клиент браузера, сам сервис к Redis, SQL, PSP.
 
 Для n попыток в BUDGET в манифесте `retries.attempts = n - 1`. Если бы пауза не была задана, взял бы 25 мс. Во всех строках BUDGET с n > 1 пауза есть.
+
+Пауза 10 мс на связях 15a, 15b и 15c. В схеме VirtualService Istio 1.25.5 у `retries` нет поля `backoff`: в CRD чарта base этой версии есть только `attempts`, `perTryTimeout`, `retryOn` и `retryRemoteLocalities`. Если написать `backoff: 10ms`, istiod это поле не читает, и между попытками остается штатная пауза Istio 25 мс и больше. Версию платформы не поднимал: в ДЗ#3 закреплена 1.25.5, Kubernetes 1.31. Паузу задает EnvoyFilter `inventory-retry-backoff` в namespace `booking`. Он выбирает поды `app: booking-service`, потому что повтор делает исходящий sidecar вызывающего. Патч `HTTP_ROUTE` в контексте `SIDECAR_OUTBOUND` вешается на порт 9090, домен `inventory-service.booking.svc.cluster.local` и отдельно на маршруты `quote-stay`, `reserve-stay` и `release-stay`. В `retry_policy.retry_back_off` стоят `base_interval: 10ms` и `max_interval: 10ms`. У Envoy `base_interval` обязателен и не меньше 1 мс, `max_interval` не меньше базы. Так пауза перед единственным повтором равна 10 мс из бюджета, а не 25 мс по умолчанию.
 
 Общий `timeout` маршрута равен n x t + (n - 1) x p, как в формуле бюджета ДЗ#2.
 
@@ -51,9 +53,9 @@ Gateway `booking-ingress` в `istio-system` выбирает входной шл
 | 6a | createBooking, да, Idempotency-Key. Шлюз не повторяет | связь 6 createBooking: бюджет 2 900 мс, n = 1, t = 2 900. [бюджет брони](4-budget.md) | booking-ingress, create-booking | 2900ms | attempts: 0 |
 | 6b | getBooking, да, чтение. Шлюз не повторяет | связь 6 getBooking: бюджет 500 мс, n = 1, t = 500. [бюджет управления](4-budget.md) | booking-ingress, get-booking | 500ms | attempts: 0 |
 | 6c | cancelBooking, да, Idempotency-Key. Шлюз не повторяет | связь 6 cancelBooking: бюджет 2 100 мс, n = 1, t = 2 100. [бюджет управления](4-budget.md) | booking-ingress, cancel-booking | 2100ms | attempts: 0 |
-| 15a | QuoteStay, да, чтение | внутри createBooking: n = 2, t = 40, p = 10, 2 x 40 + 10 = 90 <= 100. [бюджет брони](4-budget.md) | VirtualService inventory-service, quote-stay | 90ms | attempts: 1, perTryTimeout: 40ms, retryOn: unavailable,deadline-exceeded, backoff: 10ms |
-| 15b | ReserveStay, да, тот же idempotency_key | n = 2, t = 50, p = 10, 110 <= 120. [бюджет брони](4-budget.md) | inventory-service, reserve-stay | 110ms | attempts: 1, perTryTimeout: 50ms, retryOn: unavailable,deadline-exceded, backoff: 10ms |
-| 15c | ReleaseStay, да, повтор по тому же hold | n = 2, t = 50, p = 10, 110. [бюджет брони, снятие резерва](4-budget.md) | inventory-service, release-stay | 110ms | attempts: 1, perTryTimeout: 50ms, retryOn: unavailable,deadline-exceeded, backoff: 10ms |
+| 15a | QuoteStay, да, чтение | внутри createBooking: n = 2, t = 40, p = 10, 2 x 40 + 10 = 90 <= 100. [бюджет брони](4-budget.md) | VirtualService inventory-service, quote-stay | 90ms | attempts: 1, perTryTimeout: 40ms, retryOn: unavailable,deadline-exceeded,reset,connect-failure. Пауза 10ms: EnvoyFilter inventory-retry-backoff, маршрут quote-stay, retry_back_off.base_interval 10ms |
+| 15b | ReserveStay, да, тот же idempotency_key | n = 2, t = 50, p = 10, 110 <= 120. [бюджет брони](4-budget.md) | inventory-service, reserve-stay | 110ms | attempts: 1, perTryTimeout: 50ms, retryOn: unavailable,deadline-exceeded,reset,connect-failure. Пауза 10ms: EnvoyFilter inventory-retry-backoff, маршрут reserve-stay, retry_back_off.base_interval 10ms |
+| 15c | ReleaseStay, да, повтор по тому же hold | n = 2, t = 50, p = 10, 110. [бюджет брони, снятие резерва](4-budget.md) | inventory-service, release-stay | 110ms | attempts: 1, perTryTimeout: 50ms, retryOn: unavailable,deadline-exceeded,reset,connect-failure. Пауза 10ms: EnvoyFilter inventory-retry-backoff, маршрут release-stay, retry_back_off.base_interval 10ms |
 | 16a | Charge, да, ключ. Повтор всего charge на этом хопе запрещен, повтор к PSP внутри payment-service | n = 1, t = 1 700. [бюджет брони](4-budget.md) | VirtualService payment-service, charge | 1700ms | attempts: 0 |
 | 16b | Refund, да, ключ. Повтор на этом хопе запрещен | n = 1, t = 1 500. [бюджет управления](4-budget.md) | payment-service, refund | 1500ms | attempts: 0 |
 
@@ -62,7 +64,7 @@ Gateway `booking-ingress` в `istio-system` выбирает входной шл
 | Связь | Где таймаут и повторы |
 |---|---|
 | 1a-1g | клиент, бюджет связи 1 в ДЗ#2 не режется: замер с момента, когда шлюз уже получил запрос |
-| 2 | шлюз ходит за JWKS сам, n = 3, t = 1 000, p = 200, [связи вне ответа](4-budget.md) |
+| 2 | в ДЗ#2 шлюз обновляет JWKS сам, n = 3, t = 1 000, p = 200, [связи вне ответа](4-budget.md). В deploy/mesh нет RequestAuthentication, входной шлюз токен сейчас не проверяет |
 | 7a, 7b, 9a, 9b | клиент Redis внутри search-service и listing-service, числа в бюджете сценариев 1 и 2 и в блоке SET после ответа |
 | 8 | search-service к OpenSearch, n = 1, t = 1 000 |
 | 10a, 10b | listing-service к Postgres каталога |
@@ -78,6 +80,8 @@ Gateway `booking-ingress` в `istio-system` выбирает входной шл
 
 Асинхронные 12, 14, 18, 22, 24 в эту таблицу не входят: это очередь, не синхронный вызов mesh.
 
+На 15a-c в retryOn стоят unavailable, deadline-exceeded, reset и connect-failure. unavailable и deadline-exceeded смотрят статус gRPC в ответе. reset и connect-failure нужны, если попытка оборвалась или истек perTryTimeout и ответа нет. В CONTRACTS у 15b для повтора еще есть ABORTED. В retryOn Istio для gRPC этого условия нет: там только cancelled, deadline-exceeded, internal, resource-exhausted и unavailable. Поэтому ABORTED на этом хопе Istio не повторяет.
+
 gRPC inventory и payment слушают порт 9090. В ДЗ#3 booking ходил на 8080, отдельного gRPC-порта не было. Без имени порта `grpc` Istio не отличит HTTP от HTTP/2, поэтому порт добавлен в чарты, адрес в booking-service values теперь `:9090`
 
 ### POOL
@@ -87,18 +91,21 @@ gRPC inventory и payment слушают порт 9090. В ДЗ#3 booking ход
 | Поле | Значение | Влияние на запросы при нагрузке или отказе |
 |---|---|---|
 | trafficPolicy.loadBalancer.simple | LEAST_REQUEST | При росте RPS новый запрос уходит на реплику с меньшим числом живых запросов. Медленный под не копит очередь так быстро, как при ROUND_ROBIN |
-| trafficPolicy.connectionPool.http.http1MaxPendingRequests | 1024 | Если все реплики заняты и очередь прокси уже 1024, следующий запрос получает отказ сразу, а не ждет до таймаута 960 мс. Это режет хвост, когда карточка упирается в пул |
+| trafficPolicy.connectionPool.tcp.maxConnections | 1024 | Лимит соединений считается на каждом вызывающем прокси отдельно, не на весь пул listing-service. Когда у этого прокси уже 1024 соединения к listing-service, новое не открывается |
+| trafficPolicy.connectionPool.http.http1MaxPendingRequests | 1024 | Очередь ожидания на вызывающем прокси. Запрос встает туда, когда свободного соединения нет. Если в очереди уже 1024, следующий запрос получает отказ сразу, а не ждет до таймаута 960 мс |
 | trafficPolicy.outlierDetection.consecutive5xxErrors | 5 | После пяти 5xx подряд на одном endpoint этот под на время выпадает из балансировки. Остальные реплики продолжают отвечать. Рядом interval 10s, baseEjectionTime 30s, maxEjectionPercent 50: выкинуть можно не больше половины пула, иначе при общей аварии останемся без реплик |
 
 ## 2. Доставка через Argo CD
 
 Манифесты в `deploy/argocd/`. Репозиторий один: `https://github.com/polyamikulich/High-load-system.git`. Кластеры условные, те же host, что в `infra/platform/envs`: `https://dev-eu.k8s.invalid` и `https://prod-eu.k8s.invalid`.
 
+Namespace `booking` заранее не создает ни Terraform, ни Argo CD. В terraform платформы появляются только `istio-system` и `monitoring`. У Application либо `CreateNamespace=false`, либо этой опции нет, и тогда Argo CD namespace тоже не создает. Перед первой синхронизацией его нужно создать руками: `kubectl create namespace booking`. На подах уже стоит аннотация `sidecar.istio.io/inject: "true"` из ДЗ#3, метка `istio-injection=enabled` на namespace все равно полезна, если аннотацию снимут.
+
 Проекты:
 
 - `booking` - чарты семи приложений. Namespace только `booking`. Виды: Deployment, Service, HPA, PDB.
-- `mesh` - чарт `deploy/mesh`. Namespace `booking` и `istio-system`, потому что Gateway и Telemetry шлюза живут рядом со шлюзом. Виды: Gateway, VirtualService, DestinationRule, PeerAuthentication, Telemetry.
-- `observability` - `monitoring/scrape` и `monitoring/rules`. Namespace `monitoring`, `booking` и `istio-system`. Виды: ServiceMonitor, PodMonitor, PrometheusRule.
+- `mesh` - чарт `deploy/mesh`. Namespace `booking` и `istio-system`, потому что Gateway и Telemetry шлюза живут рядом со шлюзом. Виды: Gateway, VirtualService, DestinationRule, PeerAuthentication, Telemetry, EnvoyFilter. EnvoyFilter нужен для паузы 10 мс на связях 15a-c: в Istio 1.25.5 этого поля нет в VirtualService.
+- `observability` - `monitoring/scrape` и `monitoring/rules`. Namespace только `monitoring` в dev и prod. Виды: ServiceMonitor, PodMonitor, PrometheusRule. Сами объекты сбора и правил создаются в `monitoring`. Цели в `booking` и `istio-system` они выбирают через `namespaceSelector`, для этого проекту не нужно право писать в эти namespace. Telemetry шлюза лежит в `istio-system` и едет проектом `mesh`.
 
 Других репозиториев, кластеров и видов пронкты не пускают. ClusterRole и CRD через эти проекты не ставятся.
 
@@ -107,6 +114,8 @@ gRPC inventory и payment слушают порт 9090. В ДЗ#3 booking ход
 HPA: в prod у search-service, listing-service и search-indexer в Application стоит `ignoreDifferences` на `/spec/replicas` у Deployment и `RespectIgnoreDifferences=true`. Иначе синхронизация вернула бы число реплик из values и спорила бы с HPA. В values prod у этих чартов поле `replicas` и так не рендерится, пока HPA включен, это шаблон из ДЗ#3. В dev HPA выключен, игнорировать нечего
 
 Мониторинг едет отдельными Application `monitoring-scrape-*` и `monitoring-rules-*`. Это обычные YAML в `monitoring/`, не Helm. Правила оформлены как PrometheusRule, не как сырой файл groups. Prometheus Operator подхватывает PrometheusRule, ServiceMonitor и PodMonitor по метке `release: kube-prometheus-stack`. В `monitoring-values-*.yaml` селекторы namespace пустые иначе объекты в `monitoring` не увидели бы цели в `booking` и `istio-system`. Сам Prometheus Operator и Prometheus по-прежнему ставит Terraform из ДЗ#3, Argo CD их не дублирует.
+
+В `monitoring-values-dev.yaml` и `monitoring-values-prod.yaml` Alertmanager выключен, адрес внешнего Alertmanager не задан. Задание считает Alertmanager уже доступным, но в текущих values сработавший алерт остается в Prometheus и никуда не уходит.
 
 ## 3. Сбор метрик
 
@@ -118,7 +127,7 @@ HPA: в prod у search-service, listing-service и search-indexer в Application
 
 Порт 15090 отдает только ряды Envoy. Склейку метрик приложения с прокси не используем: приложение снимается отдельно с 9091. Так один и тот же ряд не приезжает дважды.
 
-Доступ при STRICT. Приложение слушает метрики на 9091, этот порт в PeerAuthentication PERMISSIVE, Prometheus ходит HTTP без mTLS. Рабочие порты 8080 и 9090 остаются STRICT. Прокси на 15090 Prometheus снимает напрямую: этот порт Istio не закрывает mTLS.
+Доступ при STRICT. Prometheus из ДЗ#3 стоит в `monitoring`, sidecar Istio на нем нет, клиентский сертификат mesh он не предъявляет. Политика `booking-strict` включает STRICT на весь namespace `booking` и сама исключений не содержит: в Istio 1.25.5 `portLevelMtls` без selector API не принимает. Если исключение оставить только в такой политике, оно не действует, и все семь целей ServiceMonitor `booking-apps` недоступны. Поэтому для каждого приложения есть отдельная политика с `selector.matchLabels.app`: `search-service-metrics`, `listing-service-metrics`, `inventory-service-metrics`, `booking-service-metrics`, `payment-service-metrics`, `search-indexer-metrics`, `notification-service-metrics`. Метка `app` на подах та же, что в чартах ДЗ#3. У этих политик `mtls.mode: STRICT`, и только порт 9091 в `portLevelMtls` стоит PERMISSIVE. ServiceMonitor ходит на имя порта `metrics`, в Service это 9091, путь `/metrics`, схема HTTP. Рабочие порты 8080 и 9090 на тех же подах остаются STRICT. Прокси на 15090 Prometheus снимает напрямую: этот порт Istio не закрывает mTLS.
 
 В чарты добавлен порт metrics 9091. В ДЗ#3 его не было, без него ServiceMonitor не к чему привязать.
 
@@ -167,6 +176,10 @@ Prometheus выбирает сами ServiceMonitor и PodMonitor по метк�
 
 В правилах доступности плохие события - `response_code` 5xx и 0. Ноль у Istio значит обрыв без HTTP-кода, для гостя это тот же таймаут.
 
+Ряд `scenario:s2_card:availability_bad_ratio_28d` считает долю ошибок за полное окно SLO. Числитель берет ошибки одним селектором `response_code=~"5..|0"`. Если сложить отдельно сумму 5xx и сумму кода 0, при отсутствии одного класса весь числитель пустой: так пропадали и случай одних 503, и случай одних 200. Когда ошибок нет, `or vector(0)` подставляет ноль, и при одних 200 доля равна 0. Деление выполняется только если общее число запросов S2 за 28 суток больше нуля: иначе ряд не пишется, а не дает Inf или NaN.
+
+Та же схема стоит у окон алерта `scenario:s2_card:availability_bad_ratio_1h` и `scenario:s2_card:availability_bad_ratio_5m`, только вместо `increase` там `rate`. Иначе при 100% ответов 503 без ряда с кодом 0 оба окна пропадали, и `S2CardAvailabilityBurn` не загорался при полном отказе. Проверка этого случая лежит в `monitoring/tests/availability-503.yaml`: в ряду только `response_code="503"`, через 10 минут оба окна равны 1 и алерт горит. Файл теста в `monitoring/rules` не кладу: Argo CD синхронизирует этот каталог как манифесты.
+
 ## 6. Проверки
 
 Из корня репозитория, в bash:
@@ -177,10 +190,10 @@ bash scripts/check-hw4.sh
 
 Скрипт по очереди вызывает `check-helm.sh`, `check-argocd.sh`, `check-monitoring.sh`, `check-rules.sh`, `check-terraform.sh`, `check-platform-charts.sh`. Платформу гоняю снова, потому что менялись `monitoring-values-dev.yaml` и `monitoring-values-prod.yaml`.
 
-Что должно стоять на машине: Helm 3, kubeconform, promtool, python3 или python с PyYAML, Terraform >= 1.10. Скрипт правил сначала ищет python3, потом python. Схема Kubernetes 1.31.0, как в ДЗ#3. Схемы CRD: `https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json`. Версии инструментов в репозитории не запинены, подойдут Helm 3, kubeconform 0.6 и старше, promtool 2.x. На проверке стояли promtool 2.53.5, Terraform с провайдерами yandex 0.265.0 и helm 2.17.0.
+Что должно стоять на машине: Helm 3, kubeconform, promtool, python3 или python с PyYAML, Terraform >= 1.10. Скрипт правил сначала ищет python3, потом python. Схема Kubernetes 1.31.0, как в ДЗ#3. Схемы CRD: `https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json`, каталог берется с ветки main, без пина версии схемы. Версии инструментов в репозитории не запинены, подойдут Helm 3, kubeconform 0.6 и старше, promtool 2.x. На проверке стояли promtool 2.53.5, Terraform с провайдерами yandex 0.265.0 и helm 2.17.0. Точные версии Helm и kubeconform в прошлый прогон в отчет не записали, выдумывать их не буду. kubeconform не вычисляет правила CEL из CRD, поэтому ошибку `portLevelMtls requires selector` он не показывает. Ее видно в `istioctl analyze` или в `kubectl apply --dry-run=server`.
 
 `check-platform-charts.sh` шаблонит Istio 1.25.5 и kube-prometheus-stack 65.1.1. Если архив уже лежит в кэше Helm `~/.cache/helm/repository`, скрипт берет его и не ходит в `blob.istio.io`. Если архива нет, качает из репозитория, как в ДЗ#3.
 
-`check-helm.sh` для семи приложений и обоих values делает `helm lint` и `helm template` в kubeconform strict. Для `deploy/mesh` то же плюс схемы Istio CRD. `check-argocd.sh` и `check-monitoring.sh` гоняют kubeconform по манифестам. `check-rules.sh` достает `spec.groups` из PrometheusRule и вызывает `promtool check rules`.
+`check-helm.sh` для семи приложений и обоих values делает `helm lint` и `helm template` в kubeconform strict. Для `deploy/mesh` то же плюс схемы Istio CRD, включая EnvoyFilter. `check-argocd.sh` и `check-monitoring.sh` гоняют kubeconform по манифестам. `check-rules.sh` достает `spec.groups` из PrometheusRule и вызывает `promtool check rules`. Затем тот же скрипт гоняет `promtool test rules` по `monitoring/tests/availability-503.yaml`: перед запуском groups снова достаются из PrometheusRule, потому что promtool не читает CR.
 
 Ограничения те же, что в ДЗ#3: кластер не нужен, apply нет, живость mTLS и scrape эти команды не доказывают

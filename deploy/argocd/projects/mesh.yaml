@@ -4,7 +4,7 @@ metadata:
   name: mesh
   namespace: argocd
 spec:
-  description: Gateway, Telemetry, VirtualService, DestinationRule, PeerAuthentication
+  description: Gateway, Telemetry, VirtualService, DestinationRule, PeerAuthentication, EnvoyFilter
   sourceRepos:
     - https://github.com/polyamikulich/High-load-system.git
   destinations:
@@ -28,3 +28,5 @@ spec:
       kind: PeerAuthentication
     - group: telemetry.istio.io
       kind: Telemetry
+    - group: networking.istio.io
+      kind: EnvoyFilter

@@ -15,30 +15,48 @@ spec:
         - record: scenario:s2_card:availability_bad_ratio_28d
           expr: |
             (
-              sum(increase(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code=~"5.."}[28d]))
-              +
-              sum(increase(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code="0"}[28d]))
+              (
+                sum(increase(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code=~"5..|0"}[28d]))
+                or vector(0)
+              )
+              /
+              sum(increase(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2"}[28d]))
             )
-            /
-            sum(increase(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2"}[28d]))
+            and
+            (
+              sum(increase(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2"}[28d]))
+              > 0
+            )
         - record: scenario:s2_card:availability_bad_ratio_1h
           expr: |
             (
-              sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code=~"5.."}[1h]))
-              +
-              sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code="0"}[1h]))
+              (
+                sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code=~"5..|0"}[1h]))
+                or vector(0)
+              )
+              /
+              sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2"}[1h]))
             )
-            /
-            sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2"}[1h]))
+            and
+            (
+              sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2"}[1h]))
+              > 0
+            )
         - record: scenario:s2_card:availability_bad_ratio_5m
           expr: |
             (
-              sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code=~"5.."}[5m]))
-              +
-              sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code="0"}[5m]))
+              (
+                sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2",response_code=~"5..|0"}[5m]))
+                or vector(0)
+              )
+              /
+              sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2"}[5m]))
             )
-            /
-            sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2"}[5m]))
+            and
+            (
+              sum(rate(istio_requests_total{reporter="source",source_workload="istio-ingressgateway",scenario="s2"}[5m]))
+              > 0
+            )
         # Задержка: доля запросов медленнее 1000 мс. Бакет le=1000 совпадает с порогом p99.
         - record: scenario:s2_card:latency_bad_ratio_28d
           expr: |
